@@ -39,14 +39,16 @@ jobs:
       - name: Android Clang r536225 (19.0.1) indir
         run: |
           mkdir -p "$HOME/toolchains/clang-r536225"
-          # Google resmi AOSP prebuilt (clang-r536225)
-          git clone --depth=1 --filter=blob:none --sparse \
-            https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 clang-repo
-          cd clang-repo
-          git sparse-checkout set clang-r536225
-          mv clang-r536225/* "$HOME/toolchains/clang-r536225/"
-          cd .. && rm -rf clang-repo
+          URL1="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r536225.tar.gz"
+          URL2="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main-kernel-2025/clang-r536225.tar.gz"
+          if ! curl -fSL "$URL1" -o /tmp/clang-r536225.tar.gz; then
+            echo "main dalinda bulunamadi, main-kernel-2025 deneniyor..."
+            curl -fSL "$URL2" -o /tmp/clang-r536225.tar.gz
+          fi
+          tar -xzf /tmp/clang-r536225.tar.gz -C "$HOME/toolchains/clang-r536225"
+          rm -f /tmp/clang-r536225.tar.gz
           "$HOME/toolchains/clang-r536225/bin/clang" --version
+
 
       - name: Kernel ve CPU OC depolarini klonla
         run: |
