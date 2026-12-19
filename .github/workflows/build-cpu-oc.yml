@@ -1,0 +1,87 @@
+name: Build MT6789 CPU OC (GKI 6.12.92)
+
+on:
+  workflow_dispatch:
+    inputs:
+      big_mhz:
+        description: "Big cekirdek hedef frekansi (MHz) - Stok 2200, guvenli ilk test 2400"
+        required: true
+        default: "2400"
+      little_mhz:
+        description: "Little cekirdek hedef frekansi (MHz) - Stok 2000"
+        required: true
+        default: "2000"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Disk alani ac ve 12 GB swap ekle
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo swapoff -a || true
+          sudo fallocate -l 12G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          df -h
+          free -h
+
+      - name: Bagimliliklari kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential cpio flex libelf-dev libssl-dev \
+            libncurses-dev dwarves python3 zstd xz-utils lz4 rsync git curl
+
+      - name: Android Clang r536225 (19.0.1) indir
+        run: |
+          mkdir -p "$HOME/toolchains/clang-r536225"
+          # Google resmi AOSP prebuilt (clang-r536225)
+          git clone --depth=1 --filter=blob:none --sparse \
+            https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 clang-repo
+          cd clang-repo
+          git sparse-checkout set clang-r536225
+          mv clang-r536225/* "$HOME/toolchains/clang-r536225/"
+          cd .. && rm -rf clang-repo
+          "$HOME/toolchains/clang-r536225/bin/clang" --version
+
+      - name: Kernel ve CPU OC depolarini klonla
+        run: |
+          git clone --depth=1 -b android16-6.12 \
+            https://github.com/mmetem55/android_kernel_infinix_X6837.git k612-src
+          git clone --depth=1 \
+            https://github.com/af-t/mt6789-cpu-oc.git mt6789-cpu-oc
+
+      - name: Kernel build & Module.symvers uret
+        run: |
+          export PATH="$HOME/toolchains/clang-r536225/bin:$PATH"
+          mkdir -p k612-out
+          cd k612-src
+          if [ -x ./build.sh ]; then
+            TOOLCHAIN="$HOME/toolchains/clang-r536225" ./build.sh ../k612-out
+          else
+            make O=../k612-out ARCH=arm64 LLVM=1 LLVM_IAS=1 gki_defconfig
+            make O=../k612-out ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$(nproc)" Image modules
+          fi
+          ls -la ../k612-out/Module.symvers
+
+      - name: cpu_oc_mt6789.ko derle
+        run: |
+          export PATH="$HOME/toolchains/clang-r536225/bin:$PATH"
+          cd mt6789-cpu-oc
+          python3 scripts/gen_table.py "${{ inputs.big_mhz }}" "${{ inputs.little_mhz }}" > src/oc_targets.h
+          make KDIR="$GITHUB_WORKSPACE/k612-out" ARCH=arm64 LLVM=1 LLVM_IAS=1
+          llvm-strip --strip-debug cpu_oc_mt6789.ko
+          modinfo cpu_oc_mt6789.ko || true
+
+      - name: Artefaktlari yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: cpu_oc_mt6789-${{ inputs.big_mhz }}-${{ inputs.little_mhz }}
+          path: |
+            mt6789-cpu-oc/cpu_oc_mt6789.ko
+            k612-out/Module.symvers
+          if-no-files-found: warn
