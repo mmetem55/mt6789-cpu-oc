@@ -60,15 +60,19 @@ jobs:
       - name: Kernel build & Module.symvers uret
         run: |
           export PATH="$HOME/toolchains/clang-r536225/bin:$PATH"
+          export KBUILD_MODPOST_WARN=1
           mkdir -p k612-out
           cd k612-src
           if [ -x ./build.sh ]; then
             TOOLCHAIN="$HOME/toolchains/clang-r536225" ./build.sh ../k612-out
           else
             make O=../k612-out ARCH=arm64 LLVM=1 LLVM_IAS=1 gki_defconfig
+            ./scripts/config --file ../k612-out/.config -e IIO_KFIFO_BUF
+            make O=../k612-out ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
             make O=../k612-out ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$(nproc)" Image modules
           fi
           ls -la ../k612-out/Module.symvers
+
 
       - name: cpu_oc_mt6789.ko derle
         run: |
