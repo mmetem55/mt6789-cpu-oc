@@ -31,7 +31,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            bc bison build-essential cpio flex libelf-dev libssl-dev \
+            bc bison build-essential cpio flex libelf-dev libdw-dev libssl-dev \
             libncurses-dev dwarves python3 zstd xz-utils lz4 rsync git curl
 
       - name: Android Clang r536225 (19.0.1) indir
