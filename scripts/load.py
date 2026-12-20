@@ -195,9 +195,9 @@ def do_load(args):
     targets = {
         "touch_max_ptr": ("freq_max_request", "touch_boost"),
         "powerhal_max_ptr": ("freq_max_request", "powerhal_cpu_ctrl"),
-        "fpsgo_max_ptr": ("fbt_max_freq", "mtk_fpsgo_v3"),
-        "fpsgo_cur_ptr": ("fbt_cur_ceiling", "mtk_fpsgo_v3"),
-        "fpsgo_rq_ptr": ("fbt_cpu_rq", "mtk_fpsgo_v3"),
+        "fpsgo_max_ptr": ("fbt_max_freq", "mtk_fpsgo"),
+        "fpsgo_cur_ptr": ("fbt_cur_ceiling", "mtk_fpsgo"),
+        "fpsgo_rq_ptr": ("fbt_cpu_rq", "mtk_fpsgo"),
     }
 
     with KptrRestrictGuard():

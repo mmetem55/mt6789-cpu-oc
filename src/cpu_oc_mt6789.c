@@ -83,12 +83,12 @@ MODULE_PARM_DESC(powerhal_max_ptr,
 
 static unsigned long fpsgo_max_ptr;
 module_param(fpsgo_max_ptr, ulong, 0644);
-MODULE_PARM_DESC(fpsgo_max_ptr, "kallsyms address of mtk_fpsgo_v3 fbt_max_freq pointer (0 = skip)");
+MODULE_PARM_DESC(fpsgo_max_ptr, "kallsyms address of mtk_fpsgo fbt_max_freq pointer (0 = skip)");
 
 static unsigned long fpsgo_cur_ptr;
 module_param(fpsgo_cur_ptr, ulong, 0644);
 MODULE_PARM_DESC(fpsgo_cur_ptr,
-                 "kallsyms address of mtk_fpsgo_v3 fbt_cur_ceiling pointer (0 = skip)");
+                 "kallsyms address of mtk_fpsgo fbt_cur_ceiling pointer (0 = skip)");
 
 static unsigned int step_guard = PROFILE_STEP_GUARD;
 module_param(step_guard, uint, 0644);
@@ -96,7 +96,7 @@ MODULE_PARM_DESC(step_guard, "max OC delta above stock in kHz (default 200000)")
 
 static unsigned long fpsgo_rq_ptr;
 module_param(fpsgo_rq_ptr, ulong, 0644);
-MODULE_PARM_DESC(fpsgo_rq_ptr, "kallsyms address of mtk_fpsgo_v3 fbt_cpu_rq pointer (0 = skip)");
+MODULE_PARM_DESC(fpsgo_rq_ptr, "kallsyms address of mtk_fpsgo fbt_cpu_rq pointer (0 = skip)");
 
 static bool drop_powerhal = PROFILE_DROP_POWERHAL;
 module_param(drop_powerhal, bool, 0644);
@@ -651,7 +651,7 @@ static int __init cpu_oc_init(void) {
     vendors[0].ptr_addr = touch_max_ptr;
     vendors[1].name = "powerhal_cpu_ctrl";
     vendors[1].ptr_addr = powerhal_max_ptr;
-    vendors[2].name = "mtk_fpsgo_v3";
+    vendors[2].name = "mtk_fpsgo";
     vendors[2].ptr_addr = fpsgo_rq_ptr;
 
     if ((big_oc &&

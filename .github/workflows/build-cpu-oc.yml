@@ -49,12 +49,15 @@ jobs:
           rm -f /tmp/clang-r536225.tar.gz
           "$HOME/toolchains/clang-r536225/bin/clang" --version
 
-      - name: Kernel ve CPU OC depolarini klonla
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          path: mt6789-cpu-oc
+
+      - name: Kernel kaynagini klonla
         run: |
           git clone --depth=1 -b android16-6.12 \
             https://github.com/mmetem55/android_kernel_infinix_X6837.git k612-src
-          git clone --depth=1 \
-            https://github.com/af-t/mt6789-cpu-oc.git mt6789-cpu-oc
 
       - name: Kernel build & Module.symvers uret
         run: |
@@ -76,8 +79,10 @@ jobs:
         run: |
           export PATH="$HOME/toolchains/clang-r536225/bin:$PATH"
           cd mt6789-cpu-oc
+          # vermagic'i telefondaki uname -r ile birebir esitle
+          sed -i 's/6\.12\.92-4k+/6.12.92-android16-6-4k/' "$GITHUB_WORKSPACE/k612-out/include/generated/utsrelease.h"
           python3 scripts/gen_table.py "${{ inputs.big_mhz }}" "${{ inputs.little_mhz }}" > src/oc_targets.h
-          make KDIR="$GITHUB_WORKSPACE/k612-out" ARCH=arm64 LLVM=1 LLVM_IAS=1
+          make KDIR="$GITHUB_WORKSPACE/k612-out" ARCH=arm64 LLVM=1 LLVM_IAS=1 KBUILD_MODPOST_WARN=1
           llvm-strip --strip-debug src/*.ko
           ls -la src/*.ko
           modinfo src/cpu_oc_mt6789.ko || true

@@ -25,9 +25,9 @@ class TestKallsymsStreaming(unittest.TestCase):
             "ffffff8008000000 t some_early_func\n"
             "ffffff8009123450 d freq_max_request [touch_boost]\n"
             "ffffff8009654320 d freq_max_request [powerhal_cpu_ctrl]\n"
-            "ffffff800a111110 b fbt_max_freq [mtk_fpsgo_v3]\n"
-            "ffffff800a222220 b fbt_cur_ceiling [mtk_fpsgo_v3]\n"
-            "ffffff800a333330 b fbt_cpu_rq [mtk_fpsgo_v3]\n"
+            "ffffff800a111110 b fbt_max_freq [mtk_fpsgo]\n"
+            "ffffff800a222220 b fbt_cur_ceiling [mtk_fpsgo]\n"
+            "ffffff800a333330 b fbt_cpu_rq [mtk_fpsgo]\n"
             "ffffff800b999990 t never_reached_func\n"
             "ffffff800c000000 t another_func\n"
         )
@@ -35,9 +35,9 @@ class TestKallsymsStreaming(unittest.TestCase):
         targets = {
             "touch_max_ptr": ("freq_max_request", "touch_boost"),
             "powerhal_max_ptr": ("freq_max_request", "powerhal_cpu_ctrl"),
-            "fpsgo_max_ptr": ("fbt_max_freq", "mtk_fpsgo_v3"),
-            "fpsgo_cur_ptr": ("fbt_cur_ceiling", "mtk_fpsgo_v3"),
-            "fpsgo_rq_ptr": ("fbt_cpu_rq", "mtk_fpsgo_v3"),
+            "fpsgo_max_ptr": ("fbt_max_freq", "mtk_fpsgo"),
+            "fpsgo_cur_ptr": ("fbt_cur_ceiling", "mtk_fpsgo"),
+            "fpsgo_rq_ptr": ("fbt_cpu_rq", "mtk_fpsgo"),
         }
 
         results = parse_kallsyms_stream(stream, targets)
