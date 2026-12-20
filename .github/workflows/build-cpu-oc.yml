@@ -63,6 +63,7 @@ jobs:
           mkdir -p k612-out
           cp mt6789-cpu-oc/phone.config k612-out/.config
           cd k612-src
+          touch protected_module_names_list
           ./scripts/config --file ../k612-out/.config \
             -d RUST \
             -d TRIM_UNUSED_KSYMS \
