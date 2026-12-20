@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       big_mhz:
-        description: "Big cekirdek hedef frekansi (MHz) - Stok 2200, guvenli ilk test 2400"
+        description: "Big cekirdek hedef frekansi (MHz) - Stok 2200"
         required: true
         default: "2400"
       little_mhz:
-        description: "Little cekirdek hedef frekansi (MHz) - Stok 2000, en az 2050/2100"
+        description: "Little cekirdek hedef frekansi (MHz) - Stok 2000"
         required: true
         default: "2100"
 
@@ -26,8 +26,6 @@ jobs:
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile
           sudo swapon /swapfile
-          df -h
-          free -h
 
       - name: Bagimliliklari kur
         run: |
@@ -42,7 +40,6 @@ jobs:
           URL1="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r536225.tar.gz"
           URL2="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main-kernel-2025/clang-r536225.tar.gz"
           if ! curl -fSL "$URL1" -o /tmp/clang-r536225.tar.gz; then
-            echo "main dalinda bulunamadi, main-kernel-2025 deneniyor..."
             curl -fSL "$URL2" -o /tmp/clang-r536225.tar.gz
           fi
           tar -xzf /tmp/clang-r536225.tar.gz -C "$HOME/toolchains/clang-r536225"
@@ -59,38 +56,55 @@ jobs:
           git clone --depth=1 -b android16-6.12 \
             https://github.com/mmetem55/android_kernel_infinix_X6837.git k612-src
 
-      - name: Kernel build & Module.symvers uret
+      - name: phone.config ile Kernel & Module.symvers uret
         run: |
           export PATH="$HOME/toolchains/clang-r536225/bin:$PATH"
           export KBUILD_MODPOST_WARN=1
           mkdir -p k612-out
+          cp mt6789-cpu-oc/phone.config k612-out/.config
           cd k612-src
-          if [ -x ./build.sh ]; then
-            TOOLCHAIN="$HOME/toolchains/clang-r536225" ./build.sh ../k612-out
-          else
-            make O=../k612-out ARCH=arm64 LLVM=1 LLVM_IAS=1 gki_defconfig
-            ./scripts/config --file ../k612-out/.config -e IIO_KFIFO_BUF
-            make O=../k612-out ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
-            make O=../k612-out ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$(nproc)" Image modules
-          fi
-          ls -la ../k612-out/Module.symvers
+          ./scripts/config --file ../k612-out/.config \
+            -d RUST \
+            -d TRIM_UNUSED_KSYMS \
+            -e CFI_CLANG \
+            -e CFI_ICALL_NORMALIZE_INTEGERS \
+            -e LTO_NONE \
+            -e MODVERSIONS \
+            -e EXTENDED_MODVERSIONS \
+            -e RANDSTRUCT_NONE \
+            -d MODULE_SIG_ALL
+          make O=../k612-out ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
+          echo "=== CFI / LTO / MODVERSIONS KONTROL ==="
+          grep -E "CONFIG_CFI_CLANG|CONFIG_CFI_ICALL_NORMALIZE_INTEGERS|CONFIG_LTO_NONE|CONFIG_MODVERSIONS|CONFIG_EXTENDED_MODVERSIONS|CONFIG_RANDSTRUCT_NONE" ../k612-out/.config
+          make O=../k612-out ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$(nproc)" vmlinux modules
+          grep -w module_layout ../k612-out/Module.symvers || true
 
-      - name: cpu_oc_mt6789.ko derle
+      - name: cpu_oc_mt6789.ko derle ve kCFI dogrula
         run: |
           export PATH="$HOME/toolchains/clang-r536225/bin:$PATH"
           cd mt6789-cpu-oc
-          # vermagic'i telefondaki uname -r ile birebir esitle
           sed -i 's/6\.12\.92-4k+/6.12.92-android16-6-4k/' "$GITHUB_WORKSPACE/k612-out/include/generated/utsrelease.h"
           python3 scripts/gen_table.py "${{ inputs.big_mhz }}" "${{ inputs.little_mhz }}" > src/oc_targets.h
           make KDIR="$GITHUB_WORKSPACE/k612-out" ARCH=arm64 LLVM=1 LLVM_IAS=1 KBUILD_MODPOST_WARN=1
           llvm-strip --strip-debug src/*.ko
           ls -la src/*.ko
-          modinfo src/cpu_oc_mt6789.ko || true
+          modinfo src/cpu_oc_noop_mt6789.ko | grep vermagic || true
+          python3 - << 'PY'
+          import subprocess, struct
+          ko = "src/cpu_oc_noop_mt6789.ko"
+          secs = subprocess.check_output(["readelf", "-S", ko], text=True).splitlines()
+          for l in secs:
+              if ".init.text" in l:
+                  off = int(l.split()[5], 16) if l.strip().startswith("[ ") else int(l.split()[4], 16)
+                  h = struct.unpack("<I", open(ko, "rb").read()[off:off+4])[0]
+                  print(f"DERLENEN init_module kCFI hash: {hex(h)} (TELEFONUN BEKLEDIGI: 0x6fbb3035)")
+                  break
+          PY
 
       - name: Artefaktlari yukle
         uses: actions/upload-artifact@v4
         with:
-          name: cpu_oc_mt6789-${{ inputs.big_mhz }}-${{ inputs.little_mhz }}
+          name: cpu_oc_mt6789-cfi-${{ inputs.big_mhz }}-${{ inputs.little_mhz }}
           path: |
             mt6789-cpu-oc/src/*.ko
             k612-out/Module.symvers
