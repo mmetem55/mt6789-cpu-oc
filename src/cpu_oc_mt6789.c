@@ -281,6 +281,50 @@ static int update_qos(struct cluster_patch* c, struct cpufreq_policy* policy, un
     return 0;
 }
 
+#define MAX_EXTRA_QOS 32
+static struct freq_qos_request *extra_qos_req[2][MAX_EXTRA_QOS];
+static s32 extra_qos_old[2][MAX_EXTRA_QOS];
+static unsigned int extra_qos_cnt[2];
+
+static void bump_all_max_qos(struct cluster_patch* c, struct cpufreq_policy* policy) {
+    struct freq_qos_request *req;
+    struct freq_qos_request *found[MAX_EXTRA_QOS];
+    unsigned int ci = (c->cpu == 0) ? 0 : 1;
+    unsigned int n = 0, i;
+
+    extra_qos_cnt[ci] = 0;
+    plist_for_each_entry(req, &policy->constraints.max_freq.list, pnode) {
+        if (req == policy->max_freq_req) continue;
+        if (req->type != FREQ_QOS_MAX) continue;
+        if ((unsigned int)req->pnode.prio == c->stock_max && n < MAX_EXTRA_QOS)
+            found[n++] = req;
+    }
+    for (i = 0; i < n; i++) {
+        s32 old = found[i]->pnode.prio;
+        if (freq_qos_request_active(found[i]) &&
+            freq_qos_update_request(found[i], (s32)c->oc) >= 0) {
+            extra_qos_req[ci][extra_qos_cnt[ci]] = found[i];
+            extra_qos_old[ci][extra_qos_cnt[ci]] = old;
+            extra_qos_cnt[ci]++;
+            pr_info("[cpu-oc] cpu%d: extra QoS vote %ps %d -> %u\n",
+                    c->cpu, found[i], old, c->oc);
+        }
+    }
+}
+
+static void restore_all_max_qos(struct cluster_patch* c) {
+    unsigned int ci = (c->cpu == 0) ? 0 : 1;
+    unsigned int i;
+
+    for (i = 0; i < extra_qos_cnt[ci]; i++) {
+        struct freq_qos_request *req = extra_qos_req[ci][i];
+        if (req && freq_qos_request_active(req) && req->type == FREQ_QOS_MAX)
+            freq_qos_update_request(req, extra_qos_old[ci][i]);
+    }
+    extra_qos_cnt[ci] = 0;
+}
+
+
 static struct freq_qos_request* vendor_req(struct vendor_mod* v, unsigned int idx) {
     void* array;
     struct freq_qos_request* req;
@@ -478,6 +522,7 @@ static int patch_one(struct cluster_patch* c) {
     c->cpuinfo_patched = true;
     ret = update_qos(c, policy, c->oc);
     if (ret) goto rollback;
+    bump_all_max_qos(c, policy);
     ret = patch_lut_row(c, c->oc);
     if (ret) goto rollback;
     WRITE_ONCE(c->patching, true);
@@ -525,6 +570,7 @@ rollback_after_update:
         return ret;
     }
     policy->max = c->max_old;
+    restore_all_max_qos(c);
     if (c->qos_patched) {
         int qos_ret = update_qos(c, policy, (unsigned int)c->qos_old);
         if (qos_ret) pr_err("[cpu-oc] cpu%d: QoS rollback failed: %d\n", c->cpu, qos_ret);
