@@ -8,9 +8,9 @@ on:
         required: true
         default: "2400"
       little_mhz:
-        description: "Little cekirdek hedef frekansi (MHz) - Stok 2000"
+        description: "Little cekirdek hedef frekansi (MHz) - Stok 2000, en az 2050/2100"
         required: true
-        default: "2000"
+        default: "2100"
 
 jobs:
   build:
@@ -49,7 +49,6 @@ jobs:
           rm -f /tmp/clang-r536225.tar.gz
           "$HOME/toolchains/clang-r536225/bin/clang" --version
 
-
       - name: Kernel ve CPU OC depolarini klonla
         run: |
           git clone --depth=1 -b android16-6.12 \
@@ -73,21 +72,21 @@ jobs:
           fi
           ls -la ../k612-out/Module.symvers
 
-
       - name: cpu_oc_mt6789.ko derle
         run: |
           export PATH="$HOME/toolchains/clang-r536225/bin:$PATH"
           cd mt6789-cpu-oc
           python3 scripts/gen_table.py "${{ inputs.big_mhz }}" "${{ inputs.little_mhz }}" > src/oc_targets.h
           make KDIR="$GITHUB_WORKSPACE/k612-out" ARCH=arm64 LLVM=1 LLVM_IAS=1
-          llvm-strip --strip-debug cpu_oc_mt6789.ko
-          modinfo cpu_oc_mt6789.ko || true
+          llvm-strip --strip-debug src/*.ko
+          ls -la src/*.ko
+          modinfo src/cpu_oc_mt6789.ko || true
 
       - name: Artefaktlari yukle
         uses: actions/upload-artifact@v4
         with:
           name: cpu_oc_mt6789-${{ inputs.big_mhz }}-${{ inputs.little_mhz }}
           path: |
-            mt6789-cpu-oc/cpu_oc_mt6789.ko
+            mt6789-cpu-oc/src/*.ko
             k612-out/Module.symvers
-          if-no-files-found: warn
+          if-no-files-found: error
